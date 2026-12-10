@@ -45,14 +45,14 @@ export async function printNodeTree(fileKeyOrUrl: string, options: TreeOptions):
     console.log(chalk.dim(`Building tree for ${fileKey} (depth=${depth})...`));
   }
 
-  const file = await getFile(fileKey);
+  const nodeId = rawNodeId ? normalizeNodeId(rawNodeId) : undefined;
+  const file = await getFile(fileKey, { nodeIds: nodeId ? [nodeId] : undefined });
   let root: FigmaNode = file.document;
   let parentId: string | undefined;
   let pageName: string | undefined;
   let ancestors: Array<{ id: string; name: string; type: string }> = [];
 
-  if (rawNodeId) {
-    const nodeId = normalizeNodeId(rawNodeId);
+  if (nodeId) {
     const path = findNodePath(file.document, nodeId);
     if (!path) {
       throw new Error(`Node ${nodeId} not found.`);

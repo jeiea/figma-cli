@@ -16,6 +16,8 @@ interface ExportOptions {
   crop?: string;
 }
 
+type ExportNode = Pick<FigmaNode, 'id' | 'name'>;
+
 interface CropRect {
   x: number;
   y: number;
@@ -76,49 +78,9 @@ export async function exportAssets(fileKeyOrUrl: string, options: ExportOptions)
     throw new Error('--crop is currently supported only when --format png.');
   }
 
-  console.log(chalk.dim(`Fetching file ${fileKey}...`));
-
-  const file = await getFile(fileKey);
-  console.log(chalk.green(`File: ${file.name}`));
-
-  // Collect node IDs to export
-  const nodesToExport: Array<{ id: string; name: string; type: string }> = [];
-
-  if (options.nodeIds) {
-    // Export specific nodes
-    const ids = parseNodeIdsCsv(options.nodeIds);
-    for (const id of ids) {
-      nodesToExport.push({ id, name: id, type: 'node' });
-    }
-  } else {
-    // Traverse document to find exportable nodes
-    traverseNodes(file.document, (node) => {
-      if (options.components && node.type === 'COMPONENT') {
-        nodesToExport.push({ id: node.id, name: node.name, type: 'component' });
-      }
-      if (options.frames && node.type === 'FRAME' && !node.name.startsWith('_')) {
-        nodesToExport.push({ id: node.id, name: node.name, type: 'frame' });
-      }
-      // Also check for component sets
-      if (options.components && node.type === 'COMPONENT_SET') {
-        nodesToExport.push({ id: node.id, name: node.name, type: 'component-set' });
-      }
-    });
-
-    // If nothing specified, export top-level frames
-    if (!options.components && !options.frames && nodesToExport.length === 0) {
-      const canvases = Array.isArray(file.document.children) ? file.document.children : [];
-      for (const canvas of canvases) {
-        if (canvas?.children) {
-          for (const frame of canvas.children) {
-            if (frame.type === 'FRAME' || frame.type === 'COMPONENT') {
-              nodesToExport.push({ id: frame.id, name: frame.name, type: frame.type.toLowerCase() });
-            }
-          }
-        }
-      }
-    }
-  }
+  const nodesToExport = options.nodeIds
+    ? parseNodeIdsCsv(options.nodeIds).map((id) => ({ id, name: id }))
+    : await findExportableNodes(fileKey, options);
 
   if (nodesToExport.length === 0) {
     console.log(chalk.yellow('No nodes found to export'));
@@ -127,12 +89,10 @@ export async function exportAssets(fileKeyOrUrl: string, options: ExportOptions)
 
   console.log(chalk.dim(`Found ${nodesToExport.length} nodes to export`));
 
-  // Create output directory
   if (!existsSync(outputDir)) {
     mkdirSync(outputDir, { recursive: true });
   }
 
-  // Batch export (Figma API allows multiple IDs per request)
   const batchSize = 50;
   let exported = 0;
 
@@ -151,7 +111,6 @@ export async function exportAssets(fileKeyOrUrl: string, options: ExportOptions)
           const filename = sanitizeFilename(node.name) + '.' + format;
           const filepath = join(outputDir, filename);
 
-          // Download the image
           const response = await fetch(imageUrl);
           if (response.ok) {
             const rawBuffer = Buffer.from(await response.arrayBuffer());
@@ -173,6 +132,35 @@ export async function exportAssets(fileKeyOrUrl: string, options: ExportOptions)
 
   console.log('');
   console.log(chalk.green(`Exported ${exported}/${nodesToExport.length} assets to ${outputDir}`));
+}
+
+async function findExportableNodes(fileKey: string, options: ExportOptions): Promise<ExportNode[]> {
+  console.log(chalk.dim(`Fetching file ${fileKey}...`));
+
+  const file = await getFile(fileKey);
+  console.log(chalk.green(`File: ${file.name}`));
+
+  if (!options.components && !options.frames) {
+    return listTopLevelFrames(file.document);
+  }
+
+  const nodesToExport: ExportNode[] = [];
+  traverseNodes(file.document, (node) => {
+    const isComponent = node.type === 'COMPONENT' || node.type === 'COMPONENT_SET';
+    const isVisibleFrame = node.type === 'FRAME' && !node.name.startsWith('_');
+    if ((options.components && isComponent) || (options.frames && isVisibleFrame)) {
+      nodesToExport.push({ id: node.id, name: node.name });
+    }
+  });
+  return nodesToExport;
+}
+
+function listTopLevelFrames(document: FigmaNode): ExportNode[] {
+  const canvases = Array.isArray(document.children) ? document.children : [];
+  return canvases
+    .flatMap((canvas) => canvas?.children ?? [])
+    .filter((frame) => frame.type === 'FRAME' || frame.type === 'COMPONENT')
+    .map(({ id, name }) => ({ id, name }));
 }
 
 function traverseNodes(node: FigmaNode, callback: (node: FigmaNode) => void): void {

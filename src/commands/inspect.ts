@@ -166,7 +166,7 @@ export async function inspectNode(fileKeyOrUrl: string, options: InspectOptions)
     console.log(chalk.dim(`Inspecting ${fileKey} (${nodeId})...`));
   }
 
-  const file = await getFile(fileKey);
+  const file = await getFile(fileKey, { nodeIds: [nodeId] });
   const path = findNodePath(file.document, nodeId);
   if (!path) {
     throw new Error(`Node ${nodeId} not found.`);

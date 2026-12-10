@@ -52,7 +52,7 @@ export async function getNodeColors(fileKeyOrUrl: string, options: ColorsOptions
     console.log(chalk.dim(`Resolving colors for ${fileKey} (${nodeId}, depth=${depth})...`));
   }
 
-  const file = await getFile(fileKey);
+  const file = await getFile(fileKey, { nodeIds: [nodeId] });
   const path = findNodePath(file.document, nodeId);
   if (!path) {
     throw new Error(`Node ${nodeId} not found.`);

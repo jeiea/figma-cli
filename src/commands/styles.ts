@@ -343,7 +343,7 @@ export async function getNodeStyles(fileKeyOrUrl: string, options: StylesOptions
     console.log(chalk.dim(`Fetching node styles for ${fileKey} (${nodeIds.length} node${nodeIds.length === 1 ? '' : 's'})...`));
   }
 
-  const file = await getFile(fileKey);
+  const file = await getFile(fileKey, { nodeIds });
   const missing: string[] = [];
   const results = nodeIds.flatMap((nodeId) => {
     const path = findNodePath(file.document, nodeId);
