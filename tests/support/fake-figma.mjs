@@ -59,7 +59,7 @@ export function useFakeFigma(t, { render = renderAll } = {}) {
   };
 }
 
-function renderAll(ids) {
+export function renderAll(ids) {
   return Object.fromEntries(ids.map((id) => [id, `https://images.example/${id}.png`]));
 }
 

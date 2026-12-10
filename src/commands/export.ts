@@ -82,13 +82,12 @@ export async function exportAssets(fileKeyOrUrl: string, options: ExportOptions)
     throw new Error('--crop is currently supported only when --format png.');
   }
 
-  const nodesToExport = options.nodeIds
-    ? parseNodeIdsCsv(options.nodeIds).map((id) => ({ id, name: id }))
-    : await findExportableNodes(fileKey, options);
+  const nodesToExport = options.nodeIds === undefined
+    ? await findExportableNodes(fileKey, options)
+    : parseNodeIdsCsv(options.nodeIds).map((id) => ({ id, name: id }));
 
   if (nodesToExport.length === 0) {
-    console.log(chalk.yellow('No nodes found to export'));
-    return;
+    throw new Error('No nodes found to export.');
   }
 
   console.log(chalk.dim(`Found ${nodesToExport.length} nodes to export`));
@@ -136,6 +135,9 @@ export async function exportAssets(fileKeyOrUrl: string, options: ExportOptions)
 
   console.log('');
   console.log(chalk.green(`Exported ${exported}/${nodesToExport.length} assets to ${outputDir}`));
+  if (exported < nodesToExport.length) {
+    throw new Error(`Export incomplete: saved ${exported}/${nodesToExport.length}. See the lines above for each failure.`);
+  }
 }
 
 async function findExportableNodes(fileKey: string, options: ExportOptions): Promise<ExportNode[]> {
