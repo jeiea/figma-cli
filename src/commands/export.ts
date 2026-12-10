@@ -25,10 +25,14 @@ interface CropRect {
   height: number;
 }
 
+// https://developers.figma.com/docs/rest-api/file-endpoints/#get-images-endpoint
+const MIN_IMAGE_SCALE = 0.01;
+const MAX_IMAGE_SCALE = 4;
+
 export function resolveExportScale(scaleOption?: number, retina?: boolean): number {
   const scale = scaleOption ?? (retina ? 3 : 2);
-  if (!Number.isFinite(scale) || scale < 1 || scale > 4) {
-    throw new Error('Scale must be between 1 and 4.');
+  if (!Number.isFinite(scale) || scale < MIN_IMAGE_SCALE || scale > MAX_IMAGE_SCALE) {
+    throw new Error(`Scale must be between ${MIN_IMAGE_SCALE} and ${MAX_IMAGE_SCALE}.`);
   }
   return scale;
 }

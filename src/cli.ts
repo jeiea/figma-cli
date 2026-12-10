@@ -87,7 +87,7 @@ program
   .command('export <file>')
   .description('Export assets from Figma file')
   .option('-f, --format <format>', 'Image format: png, jpg, svg, pdf', 'png')
-  .option('-s, --scale <scale>', 'Export scale (1-4)')
+  .option('-s, --scale <scale>', 'Export scale (0.01-4)')
   .option('--retina', 'Shortcut for --scale 3')
   .option('-o, --output <dir>', 'Output directory', './figma-exports')
   .option('--components', 'Export all components')

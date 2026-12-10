@@ -13,10 +13,12 @@ test('parseCropRect rejects invalid formats', () => {
   assert.throws(() => parseCropRect('0,10,0,120'));
 });
 
-test('resolveExportScale validates finite range and retina fallback', () => {
-  assert.equal(resolveExportScale(undefined, true), 3);
-  assert.equal(resolveExportScale(2, false), 2);
-  assert.throws(() => resolveExportScale(Number.NaN, false));
-  assert.throws(() => resolveExportScale(0, false));
-  assert.throws(() => resolveExportScale(5, false));
+test('export accepts any scale Figma renders and rejects the rest', () => {
+  assert.equal(resolveExportScale(undefined, false), 2, 'default is 2x');
+  assert.equal(resolveExportScale(undefined, true), 3, 'retina default is 3x');
+  assert.equal(resolveExportScale(0.01, false), 0.01, 'Figma minimum');
+  assert.equal(resolveExportScale(4, false), 4, 'Figma maximum');
+  assert.throws(() => resolveExportScale(0.009, false), 'below Figma minimum');
+  assert.throws(() => resolveExportScale(4.01, false), 'above Figma maximum');
+  assert.throws(() => resolveExportScale(Number.NaN, false), 'not a number');
 });
