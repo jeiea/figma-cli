@@ -1,6 +1,6 @@
 import chalk from 'chalk';
 import { writeFileSync, mkdirSync, existsSync } from 'fs';
-import { join } from 'path';
+import { join, resolve } from 'path';
 import { getFile, getImages, parseFileKey, FigmaNode } from '../api.js';
 import { PNG } from 'pngjs';
 import { parseNodeIdsCsv } from '../utils/nodes.js';
@@ -76,7 +76,7 @@ export async function exportAssets(fileKeyOrUrl: string, options: ExportOptions)
   const fileKey = parseFileKey(fileKeyOrUrl);
   const format = options.format || 'png';
   const scale = resolveExportScale(options.scale, options.retina);
-  const outputDir = options.output || './figma-exports';
+  const outputDir = resolve(options.output || './figma-exports');
   const crop = options.crop?.trim() ? parseCropRect(options.crop) : undefined;
   if (crop && format !== 'png') {
     throw new Error('--crop is currently supported only when --format png.');
@@ -120,7 +120,7 @@ export async function exportAssets(fileKeyOrUrl: string, options: ExportOptions)
             const rawBuffer = Buffer.from(await response.arrayBuffer());
             const finalBuffer = crop ? applyPngCrop(rawBuffer, crop) : rawBuffer;
             writeFileSync(filepath, finalBuffer);
-            console.log(chalk.green(`  ✓ ${filename}`));
+            console.log(chalk.green(`  ✓ ${filepath}`));
             exported++;
           } else {
             console.log(chalk.red(`  ✗ ${node.name} - download failed`));
