@@ -32,7 +32,7 @@ export function makeTempDir() {
   return mkdtempSync(join(tmpdir(), 'fig-test-'));
 }
 
-export function useFakeFigma(t, { render = renderAll, postResponse } = {}) {
+export function useFakeFigma(t, { render = renderAll, postResponse, comments = [], previewResponse } = {}) {
   const requests = [];
   const posts = [];
   const logs = [];
@@ -47,6 +47,8 @@ export function useFakeFigma(t, { render = renderAll, postResponse } = {}) {
       posts.push({ file: url.pathname, body: JSON.parse(init.body) });
       return postResponse ?? Response.json({ id: '12345' });
     }
+    if (url.pathname.endsWith('/nodes') && previewResponse) return previewResponse;
+    if (url.pathname.endsWith('/comments')) return Response.json({ comments });
     return respond(url, render);
   };
   t.mock.method(console, 'log', (...args) => logs.push(args.join(' ')));

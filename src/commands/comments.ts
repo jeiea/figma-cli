@@ -1,4 +1,5 @@
 import chalk from 'chalk';
+import { findNodePath, normalizeNodeId } from '../utils/nodes.js';
 import { getComments, getFile, getFileNodes, parseFileKey, FigmaComment, FigmaNode } from '../api.js';
 
 interface CommentsOptions {
@@ -35,29 +36,23 @@ function formatDate(isoDate: string): string {
   });
 }
 
-function normalizeNodeId(nodeId: string): string {
-  return nodeId.trim().replace(/-/g, ':');
+interface CommentNode {
+  document: FigmaNode;
+  page?: string;
 }
 
-function buildNodePageMap(document: FigmaNode): Map<string, string> {
-  const map = new Map<string, string>();
-  const pages = Array.isArray(document.children) ? document.children : [];
+function indexCommentNodes(document: FigmaNode, targetId: string): Map<string, CommentNode> {
+  const root = findNodePath(document, targetId || document.id);
+  if (!root) throw new Error(`Node ${targetId} not found.`);
 
-  for (const page of pages) {
-    const pageName = page.name || 'Unknown page';
-
-    const walk = (node: FigmaNode): void => {
-      map.set(normalizeNodeId(node.id), pageName);
-      if (!Array.isArray(node.children)) return;
-      for (const child of node.children) {
-        walk(child);
-      }
-    };
-
-    walk(page);
-  }
-
-  return map;
+  const nodes = new Map<string, CommentNode>();
+  const walk = (node: FigmaNode, page?: string): void => {
+    const pageName = node.type === 'CANVAS' ? node.name || 'Unknown page' : page;
+    nodes.set(normalizeNodeId(node.id), { document: node, page: pageName });
+    for (const child of node.children ?? []) walk(child, pageName);
+  };
+  walk(root.node, root.page?.name);
+  return nodes;
 }
 
 function toCommentView(comment: FigmaComment): CommentView {
@@ -93,6 +88,38 @@ function buildNodeTextPreview(node: FigmaNode, maxLength = 140): string | undefi
   if (!combined) return undefined;
   if (combined.length <= maxLength) return combined;
   return `${combined.slice(0, maxLength - 1)}…`;
+}
+
+async function attachNodePreviews(
+  comments: CommentView[],
+  { fileKey, scope, isJson }: { fileKey: string; scope?: Map<string, CommentNode>; isJson: boolean }
+): Promise<CommentView[]> {
+  const ids = new Set(comments.flatMap(c => c.nodeId ? [normalizeNodeId(c.nodeId)] : []));
+  if (!ids.size) return comments;
+
+  let nodes = scope;
+  if (!nodes) {
+    const response = await getFileNodes(fileKey, [...ids]).catch((error) => {
+      if (!isJson) {
+        console.log(chalk.dim(`Skipping node previews: ${error instanceof Error ? error.message : error}`));
+      }
+      return null;
+    });
+    if (!response) return comments;
+    nodes = new Map(Object.entries(response.nodes));
+  }
+
+  const previews = new Map<string, string>();
+  for (const id of ids) {
+    const node = nodes.get(id)?.document;
+    if (!node) continue;
+    const preview = buildNodeTextPreview(node);
+    if (preview) previews.set(id, preview);
+  }
+
+  return comments.map(comment => comment.nodeId
+    ? { ...comment, nodeTextPreview: previews.get(normalizeNodeId(comment.nodeId)) }
+    : comment);
 }
 
 function printComments(comments: CommentView[], fileKey: string, unresolvedOnly: boolean): void {
@@ -162,81 +189,25 @@ export async function getDesignComments(fileKeyOrUrl: string, options: CommentsO
   const response = await getComments(fileKey);
   const allComments = response.comments.map(toCommentView);
 
-  let pageMap = new Map<string, string>();
-  if (targetPage) {
-    const file = await getFile(fileKey);
-    pageMap = buildNodePageMap(file.document);
+  let scope: Map<string, CommentNode> | undefined;
+  if (targetNodeId || targetPage) {
+    const file = await getFile(fileKey, { nodeIds: targetNodeId ? [targetNodeId] : undefined });
+    scope = indexCommentNodes(file.document, targetNodeId);
   }
 
   let filtered = allComments
-    .map((comment) => {
-      if (comment.nodeId) {
-        const normalized = normalizeNodeId(comment.nodeId);
-        const page = pageMap.get(normalized);
-        return { ...comment, page };
-      }
-      return comment;
-    })
+    .filter((comment) => !scope || (comment.nodeId && scope.has(normalizeNodeId(comment.nodeId))))
+    .map((comment) => targetPage && comment.nodeId
+      ? { ...comment, page: scope?.get(normalizeNodeId(comment.nodeId))?.page }
+      : comment)
     .filter((comment) => (unresolvedOnly ? !comment.resolved : true))
-    .filter((comment) => (targetNodeId ? normalizeNodeId(comment.nodeId || '') === targetNodeId : true))
     .filter((comment) => (targetPage ? (comment.page || '').toLowerCase().includes(targetPage) : true))
     .filter((comment) => (since ? new Date(comment.createdAt) >= since : true))
     .filter((comment) => (until ? new Date(comment.createdAt) <= until : true))
     .slice(0, limit);
 
   if (includeNodePreview) {
-    const nodeIds = Array.from(new Set(
-      filtered
-        .map((comment) => comment.nodeId ? normalizeNodeId(comment.nodeId) : '')
-        .filter(Boolean)
-    ));
-
-    if (nodeIds.length > 0) {
-      const nodesResponse = await getFileNodes(fileKey, nodeIds).catch((error) => {
-        if (!isJson) {
-          console.log(chalk.dim(`Skipping node previews: ${error instanceof Error ? error.message : error}`));
-        }
-        return null;
-      });
-      if (!nodesResponse) {
-        if (format === 'json') {
-          console.log(JSON.stringify({
-            fileKey,
-            unresolvedOnly,
-            nodeId: targetNodeId || undefined,
-            page: targetPage || undefined,
-            since: since?.toISOString(),
-            until: until?.toISOString(),
-            includeNodePreview,
-            count: filtered.length,
-            comments: filtered,
-          }, null, 2));
-          return;
-        }
-        printComments(filtered, fileKey, unresolvedOnly);
-        return;
-      }
-      const previewByNode = new Map<string, string>();
-
-      for (const nodeId of nodeIds) {
-        const node = nodesResponse.nodes[nodeId]?.document;
-        if (!node) continue;
-
-        const preview = buildNodeTextPreview(node);
-        if (preview) {
-          previewByNode.set(nodeId, preview);
-        }
-      }
-
-      filtered = filtered.map((comment) => {
-        if (!comment.nodeId) return comment;
-        const normalized = normalizeNodeId(comment.nodeId);
-        return {
-          ...comment,
-          nodeTextPreview: previewByNode.get(normalized),
-        };
-      });
-    }
+    filtered = await attachNodePreviews(filtered, { fileKey, scope, isJson });
   }
 
   if (format === 'json') {

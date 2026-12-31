@@ -148,7 +148,7 @@ program
   .option('-f, --format <format>', 'Output format: json, text', 'text')
   .option('-u, --unresolved', 'Show only unresolved comments')
   .option('-l, --limit <count>', 'Maximum comments to return (default: 100)')
-  .option('-n, --node-id <id>', 'Limit comments to a specific node ID')
+  .option('-n, --node-id <id>', 'Limit comments to a node and its descendants')
   .option('-p, --page <name>', 'Limit comments to a page name')
   .option('--since <date>', 'Only include comments on/after this date (ISO/date string)')
   .option('--until <date>', 'Only include comments on/before this date (ISO/date string)')
