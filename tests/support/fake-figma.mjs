@@ -32,16 +32,21 @@ export function makeTempDir() {
   return mkdtempSync(join(tmpdir(), 'fig-test-'));
 }
 
-export function useFakeFigma(t, { render = renderAll } = {}) {
+export function useFakeFigma(t, { render = renderAll, postResponse } = {}) {
   const requests = [];
+  const posts = [];
   const logs = [];
   const originalFetch = globalThis.fetch;
   const originalToken = process.env.FIGMA_TOKEN;
 
   process.env.FIGMA_TOKEN = 'test-token';
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, init) => {
     const url = new URL(String(input));
     requests.push(url);
+    if (init?.method === 'POST') {
+      posts.push({ file: url.pathname, body: JSON.parse(init.body) });
+      return postResponse ?? Response.json({ id: '12345' });
+    }
     return respond(url, render);
   };
   t.mock.method(console, 'log', (...args) => logs.push(args.join(' ')));
@@ -53,6 +58,7 @@ export function useFakeFigma(t, { render = renderAll } = {}) {
 
   return {
     requests,
+    posts,
     logs,
     fileRequests: () => requests.filter((url) => url.pathname.startsWith('/v1/files/')),
     imageRequests: () => requests.filter((url) => url.pathname.startsWith('/v1/images/')),

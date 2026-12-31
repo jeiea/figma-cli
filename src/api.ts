@@ -10,23 +10,24 @@ function getToken(): string {
   return token;
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(endpoint: string, init: RequestInit = {}, forbiddenHint?: string): Promise<T> {
   const token = getToken();
   const url = `${BASE_URL}${endpoint}`;
-  const headers = new Headers(options.headers);
+  const headers = new Headers(init.headers);
   headers.set('X-Figma-Token', token);
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
   const response = await fetch(url, {
-    ...options,
+    ...init,
     headers,
   });
 
   if (!response.ok) {
     const error = await response.text();
-    throw new Error(`Figma API error (${response.status}): ${error}`);
+    const hint = response.status === 403 && forbiddenHint ? `\n${forbiddenHint}` : '';
+    throw new Error(`Figma API error (${response.status}): ${error}${hint}`);
   }
 
   return response.json() as Promise<T>;
@@ -103,6 +104,13 @@ export async function getFileStyles(fileKey: string) {
 // Comments
 export async function getComments(fileKey: string) {
   return request<FigmaCommentsResponse>(`/files/${fileKey}/comments`);
+}
+
+export async function postComment(fileKey: string, body: CommentBody) {
+  return request<FigmaComment>(`/files/${fileKey}/comments`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  }, 'Check file access and the file_comments:write token scope.');
 }
 
 // Version history
@@ -218,6 +226,12 @@ export interface FigmaCommentsResponse {
   comments: FigmaComment[];
 }
 
+interface CommentBody {
+  message: string;
+  comment_id?: string;
+  client_meta?: { node_id: string; node_offset: { x: number; y: number } };
+}
+
 export interface FigmaComment {
   id: string;
   message: string;
@@ -288,22 +302,15 @@ export function parseFileKey(input: string): string {
     return trimmedInput;
   }
 
-  // First, try parsing as a URL so query params/fragments do not matter.
+  let path: string;
   try {
-    const url = new URL(trimmedInput);
-    const match = url.pathname.match(/\/(?:file|design|proto|board|slides)\/([a-zA-Z0-9]+)/);
-    if (match) {
-      return match[1];
-    }
+    path = new URL(trimmedInput).pathname;
   } catch {
-    // Not a URL; continue to regex fallback.
+    path = trimmedInput.match(/figma\.com(\/[^?#\s]+)/)?.[1] ?? '';
   }
 
-  // Fallback for partial URLs/strings.
-  const fallback = trimmedInput.match(/figma\.com\/(?:file|design|proto|board|slides)\/([a-zA-Z0-9]+)/);
-  if (fallback) {
-    return fallback[1];
-  }
+  const match = path.match(/\/(?:file|design|proto|board|slides)\/([a-zA-Z0-9]+)(?:\/branch\/([a-zA-Z0-9]+))?/);
+  if (match) return match[2] ?? match[1];
 
   // If it's already just a key embedded in text, return the first plausible token.
   const keyMatch = trimmedInput.match(/\b([a-zA-Z0-9]{10,})\b/);

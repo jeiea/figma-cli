@@ -9,6 +9,7 @@ import { getFileInfo } from './commands/info.js';
 import { listComponents } from './commands/components.js';
 import { analyzeTypography } from './commands/typography.js';
 import { setupAuth } from './commands/auth.js';
+import { sendComment } from './commands/comment.js';
 import { getDesignComments } from './commands/comments.js';
 import { extractText } from './commands/text.js';
 import { searchText } from './commands/search.js';
@@ -132,6 +133,15 @@ program
   }));
 
 // Comments command
+program
+  .command('comment <file>')
+  .description('Post a comment to a file URL or key (requires file_comments:write)')
+  .allowExcessArguments(false)
+  .requiredOption('-m, --message <text>', 'Comment text')
+  .option('-n, --node-id <id>', 'Pin to the top left of a node (not inferred from the URL)')
+  .option('-r, --reply-to <id>', 'Reply to a top-level comment ID')
+  .action(withErrorHandling(sendComment));
+
 program
   .command('comments <file>')
   .description('Fetch comments from a file URL or file key')

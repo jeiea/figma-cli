@@ -1,6 +1,6 @@
 # Figma CLI
 
-Read-only Figma tools for audits and implementation details.
+Figma tools for audits, implementation details, and comments.
 
 ## Install (npm)
 
@@ -50,6 +50,7 @@ source ~/.zshrc
 - `fig colors`: get resolved fill/stroke colors for a node + children (depth-based).
 - `fig inspect`: one-shot node inspection (dimensions + text + styles).
 - `fig tree`: get hierarchy with child node IDs/types.
+- `fig comment`: post a comment or reply to a thread (requires `file_comments:write`).
 - `fig comments`: get feedback threads (now includes node text preview by default).
 - `fig search`: find where text appears.
 - `fig diff`: compare two nodes.
