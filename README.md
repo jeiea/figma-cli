@@ -49,7 +49,7 @@ source ~/.zshrc
 - `fig styles`: get CSS-like values (padding, radius, colors, font size) from resolved nodes (instance overrides included).
 - `fig colors`: get resolved fill/stroke colors for a node + children (depth-based).
 - `fig inspect`: one-shot node inspection (dimensions + text + styles).
-- `fig tree`: get hierarchy with child node IDs/types.
+- `fig tree`: get hierarchy with child node IDs/types. Use `--node-id <id> --annotated` for a Markdown subtree with style changes and text.
 - `fig comment`: post a comment or reply to a thread (requires `file_comments:write`).
 - `fig comments`: get feedback threads (now includes node text preview by default).
 - `fig search`: find where text appears.

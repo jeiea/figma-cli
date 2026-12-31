@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { program } from 'commander';
+import { Option, program } from 'commander';
 import chalk from 'chalk';
 import { extractTokens } from './commands/tokens.js';
 import { exportAssets } from './commands/export.js';
@@ -235,6 +235,9 @@ program
   .description('Print node hierarchy tree for a file, page, or node')
   .option('-n, --node-id <id>', 'Root node ID for the tree')
   .option('-p, --page <name>', 'Root page name for the tree')
+  .addOption(new Option('--annotated', 'Show the full node subtree with styles and text as Markdown (requires --node-id)')
+    .conflicts(['format', 'depth']))
+  .option('--text-length <number>', 'Maximum inline text length for --annotated (default: 120)', Number)
   .option('-d, --depth <number>', 'Tree depth (default: 3)', '3')
   .option('-f, --format <format>', 'Output format: json, text', 'text')
   .action(withErrorHandling(async (file, opts) => {

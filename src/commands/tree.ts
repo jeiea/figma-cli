@@ -1,8 +1,11 @@
 import chalk from 'chalk';
 import { getFile, parseFileKey, FigmaNode } from '../api.js';
 import { findNodePath, findPageNode, normalizeNodeId, toTree, TreeNode } from '../utils/nodes.js';
+import { renderAnnotatedTree } from './annotated-tree.js';
 
 interface TreeOptions {
+  annotated?: boolean;
+  textLength?: number;
   nodeId?: string;
   page?: string;
   depth?: number;
@@ -41,7 +44,14 @@ export async function printNodeTree(fileKeyOrUrl: string, options: TreeOptions):
     throw new Error('Use either --node-id or --page, not both.');
   }
 
-  if (!isJson) {
+  if (options.annotated && !rawNodeId) throw new Error('--annotated requires --node-id.');
+  if (options.textLength !== undefined && !options.annotated) throw new Error('--text-length requires --annotated.');
+  const { textLength } = options;
+  if (textLength !== undefined && (!Number.isInteger(textLength) || textLength < 10)) {
+    throw new Error('--text-length must be an integer >= 10.');
+  }
+
+  if (!isJson && !options.annotated) {
     console.log(chalk.dim(`Building tree for ${fileKey} (depth=${depth})...`));
   }
 
@@ -75,6 +85,11 @@ export async function printNodeTree(fileKeyOrUrl: string, options: TreeOptions):
       name: file.document.name,
       type: file.document.type,
     }];
+  }
+
+  if (options.annotated) {
+    console.log(renderAnnotatedTree(root, { source: fileKeyOrUrl, page: pageName, ancestors, textLength }));
+    return;
   }
 
   const result: TreeResult = {
